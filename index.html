@@ -2,194 +2,243 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gmail Otp Verification</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Secure Login & Eid</title>
     <style>
         :root {
             --primary: #1a73e8;
-            --success: #1e8e3e;
-            --bg: #f8f9fa;
+            --primary-gold: #d4af37;
+            --deep-blue: #0f172a;
+            --glass: rgba(255, 255, 255, 0.1);
         }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
         body {
-            font-family: 'Segoe UI', sans-serif;
-            background: var(--bg);
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--deep-blue);
+            height: 100vh;
             display: flex;
-            flex-direction: column;
+            justify-content: center;
             align-items: center;
-            padding-top: 50px;
-            margin: 0;
-        }
-        .card {
-            background: white;
-            padding: 32px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
-            width: 100%;
-            max-width: 380px;
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        input {
-            width: 100%;
-            padding: 14px;
-            margin: 10px 0;
-            border: 2px solid #eef0f2;
-            border-radius: 8px;
-            font-size: 16px;
-            box-sizing: border-box;
-            text-align: center;
-        }
-        button {
-            width: 100%;
-            padding: 12px;
-            background: var(--primary);
+            overflow: hidden;
             color: white;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
-            cursor: pointer;
+            position: relative;
         }
-        button:disabled { background: #ccc; }
-        .hidden { display: none; }
+
+        #fireworksCanvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; pointer-events: none;
+        }
+
+        .moon {
+            position: absolute;
+            top: 5%; right: 5%;
+            width: 50px; height: 50px;
+            background: #f1f5f9;
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+            z-index: 2;
+            display: none;
+            animation: slowPulse 5s infinite ease-in-out;
+        }
+
+        .card {
+            position: relative;
+            z-index: 10;
+            width: 90%;
+            max-width: 380px;
+            padding: 30px 20px;
+            background: var(--glass);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            transition: transform 0.3s ease;
+        }
+
+        /* Mobile Inputs */
+        input {
+            width: 100%; padding: 16px; margin: 12px 0;
+            border: 1px solid #dadce0; border-radius: 12px;
+            font-size: 16px; /* Prevents iOS zoom-on-focus */
+            text-align: center; background: white; color: #000;
+        }
+
+        button {
+            width: 100%; padding: 14px;
+            background: var(--primary); color: white;
+            border: none; border-radius: 12px;
+            font-weight: 600; font-size: 16px; cursor: pointer;
+            active: transform: scale(0.98);
+        }
+
+        h1 { color: var(--primary-gold); font-size: 2rem; margin-bottom: 8px; }
+        .recipient { font-size: 1.4rem; font-weight: 300; margin-bottom: 20px; display: block; }
+        p { font-size: 14px; line-height: 1.5; color: #cbd5e1; }
         
-        /* History Table Styling */
-        .history-container {
-            width: 100%;
-            max-width: 500px;
-            background: white;
-            border-radius: 12px;
-            padding: 20px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+        .hidden { display: none; }
+        #status { font-size: 13px; margin-top: 12px; color: #f1f5f9; }
+
+        @keyframes slowPulse {
+            0%, 100% { box-shadow: 0 0 30px rgba(255, 255, 255, 0.3); }
+            50% { box-shadow: 0 0 50px rgba(255, 255, 255, 0.5); }
         }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-        th { color: #5f6368; padding-bottom: 10px; border-bottom: 1px solid #eee; }
-        td { padding: 10px 0; border-bottom: 1px solid #fafafa; color: #202124; }
-        .loader { border: 2px solid #f3f3f3; border-top: 2px solid var(--primary); border-radius: 50%; width: 14px; height: 14px; animation: spin 1s linear infinite; display: inline-block; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Landscape fix for small phones */
+        @media (max-height: 500px) {
+            .card { padding: 15px; margin-top: 20px; }
+            h1 { font-size: 1.5rem; }
+            .moon { display: none !important; }
+        }
     </style>
 </head>
 <body>
 
-<div class="card">
-    <div id="icon" style="font-size: 44px; margin-bottom: 10px;">🛡️</div>
+    <canvas id="fireworksCanvas"></canvas>
+    <div class="moon" id="moon"></div>
 
-    <div id="step1">
-        <h2>Sign In</h2>
-        <p>A code will be sent to your Gmail.</p>
-        <input type="email" id="email" placeholder="Enter your Gmail">
-        <button id="btn1" onclick="sendOTP()">Send Code</button>
+    <div class="card" id="mainCard">
+        <div id="step1">
+            <div style="font-size: 32px; margin-bottom: 5px;">🔐</div>
+            <h2>Secure Login</h2>
+            <p>Enter your Gmail for a code</p>
+            <input type="email" id="email" placeholder="email@gmail.com" inputmode="email">
+            <button onclick="sendOTP()">Get Code</button>
+        </div>
+
+        <div id="step2" class="hidden">
+            <h2>Verify Code</h2>
+            <p>Check your inbox</p>
+            <input type="number" id="otp_input" placeholder="000000" inputmode="numeric" oninput="if(this.value.length==6) verifyAndLogin()">
+            <button onclick="verifyAndLogin()">Verify</button>
+        </div>
+
+        <div id="step3" class="hidden">
+            <div style="font-size: 30px; margin-bottom: 10px;">🌙 ✨</div>
+            <h1>Eid Mubarak,</h1>
+            <span class="recipient" id="userDisplay">Friend</span>
+            <p>May this day bring joy, prosperity, and peace to your heart.</p>
+            <button onclick="location.reload()" style="background: rgba(255,255,255,0.15); margin-top: 20px; border: 1px solid rgba(255,255,255,0.2);">Sign Out</button>
+        </div>
+
+        <div id="status"></div>
     </div>
 
-    <div id="step2" class="hidden">
-        <h2>Verify Code</h2>
-        <input type="number" id="otp_input" placeholder="000000" oninput="if(this.value.length==6) verifyAndLogin()">
-        <button id="btn2" onclick="verifyAndLogin()">Verify & Login</button>
-    </div>
+    <script>
+        const APP_URL = "https://script.google.com/macros/s/AKfycbzpzr-UHjM6hNm9YqyCTEQpKRvbyv6yJBi7FnMuoKyRnFScv76SIlluoBQsijR8OxsA/exec";
+        let generatedOTP;
 
-    <div id="step3" class="hidden">
-        <h2 style="color: var(--success);">Welcome Back!</h2>
-        <p>Login alert sent to Gmail.</p>
-        <button onclick="location.reload()" style="background: #5f6368;">Sign Out</button>
-    </div>
-
-    <div id="status" style="margin-top: 15px; font-size: 13px;"></div>
-</div>
-
-<div class="history-container">
-    <h3 style="font-size: 14px; margin-top: 0;">Recent Activity</h3>
-    <table>
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Device</th>
-                <th>Location</th>
-            </tr>
-        </thead>
-        <tbody id="history-body">
-            </tbody>
-    </table>
-</div>
-
-<script>
-    const APP_URL = "https://script.google.com/macros/s/AKfycbzpzr-UHjM6hNm9YqyCTEQpKRvbyv6yJBi7FnMuoKyRnFScv76SIlluoBQsijR8OxsA/exec";
-    let generatedOTP;
-
-    // Load history on startup
-    window.onload = updateHistoryUI;
-
-    async function sendOTP() {
-        const email = document.getElementById('email').value;
-        if (!email.includes('@')) return alert("Enter valid email");
-        generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
-        document.getElementById('status').innerHTML = '<div class="loader"></div> Sending...';
-        
-        await fetch(APP_URL, {
-            method: "POST", mode: "no-cors",
-            body: JSON.stringify({ email: email, otp: generatedOTP, type: "otp" })
-        });
-        
-        document.getElementById('step1').classList.add('hidden');
-        document.getElementById('step2').classList.remove('hidden');
-        document.getElementById('status').innerText = "";
-        document.getElementById('otp_input').focus();
-    }
-
-    async function verifyAndLogin() {
-        const email = document.getElementById('email').value;
-        const userInput = document.getElementById('otp_input').value;
-
-        if (userInput === generatedOTP) {
-            document.getElementById('status').innerHTML = '<div class="loader"></div> Securing...';
+        async function sendOTP() {
+            const email = document.getElementById('email').value;
+            if (!email.includes('@')) return;
+            generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
+            document.getElementById('status').innerText = "Sending...";
             
-            let deviceInfo = navigator.platform;
-            let locationInfo = "Dhaka, BD"; // Default for speed
-
-            try {
-                const res = await fetch('https://ipapi.co/json/');
-                const data = await res.json();
-                locationInfo = data.city + ", " + data.country_code;
-            } catch (err) {}
-
             await fetch(APP_URL, {
                 method: "POST", mode: "no-cors",
-                body: JSON.stringify({ email: email, type: "login", device: deviceInfo, location: locationInfo })
+                body: JSON.stringify({ email: email, otp: generatedOTP, type: "otp" })
             });
-
-            // Save to Local History
-            saveLogin(deviceInfo, locationInfo);
-
-            document.getElementById('step2').classList.add('hidden');
-            document.getElementById('step3').classList.remove('hidden');
+            
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
             document.getElementById('status').innerText = "";
-        } else if (userInput.length === 6) {
-            document.getElementById('status').innerText = "Incorrect code.";
         }
-    }
 
-    function saveLogin(device, loc) {
-        let history = JSON.parse(localStorage.getItem('login_history') || "[]");
-        const entry = {
-            date: new Date().toLocaleDateString(),
-            device: device,
-            location: loc
-        };
-        history.unshift(entry); // Add to top
-        localStorage.setItem('login_history', JSON.stringify(history.slice(0, 5))); // Keep last 5
-        updateHistoryUI();
-    }
+        async function verifyAndLogin() {
+            const email = document.getElementById('email').value;
+            const userInput = document.getElementById('otp_input').value;
 
-    function updateHistoryUI() {
-        let history = JSON.parse(localStorage.getItem('login_history') || "[]");
-        const body = document.getElementById('history-body');
-        body.innerHTML = history.map(item => `
-            <tr>
-                <td>${item.date}</td>
-                <td>${item.device}</td>
-                <td>${item.location}</td>
-            </tr>
-        `).join('') || '<tr><td colspan="3" style="text-align:center">No recent logins</td></tr>';
-    }
-</script>
+            if (userInput === generatedOTP) {
+                const name = email.split('@')[0];
+                document.getElementById('userDisplay').innerText = name.charAt(0).toUpperCase() + name.slice(1);
 
+                fetch(APP_URL, {
+                    method: "POST", mode: "no-cors",
+                    body: JSON.stringify({ email: email, type: "login", device: "Mobile Device", location: "Dhaka, BD" })
+                });
+
+                document.getElementById('step2').classList.add('hidden');
+                document.getElementById('step3').classList.remove('hidden');
+                document.getElementById('moon').style.display = 'block';
+                startFireworks();
+            }
+        }
+
+        function startFireworks() {
+            const canvas = document.getElementById('fireworksCanvas');
+            const ctx = canvas.getContext('2d');
+            let width = canvas.width = window.innerWidth;
+            let height = canvas.height = window.innerHeight;
+
+            // Reduce particle count for mobile performance
+            const PARTICLE_COUNT = 40; 
+
+            class Particle {
+                constructor(x, y, color) {
+                    this.x = x; this.y = y; this.color = color;
+                    this.angle = Math.random() * Math.PI * 2;
+                    this.speed = Math.random() * 3 + 2; 
+                    this.vx = Math.cos(this.angle) * this.speed;
+                    this.vy = Math.sin(this.angle) * this.speed;
+                    this.alpha = 1; this.decay = Math.random() * 0.02 + 0.015; 
+                }
+                update() {
+                    this.x += this.vx; this.y += this.vy;
+                    this.vy += 0.05; this.alpha -= this.decay;
+                }
+                draw() {
+                    ctx.globalAlpha = this.alpha;
+                    ctx.beginPath(); ctx.arc(this.x, this.y, 1.2, 0, Math.PI * 2);
+                    ctx.fillStyle = this.color; ctx.fill();
+                }
+            }
+
+            class Firework {
+                constructor() {
+                    this.x = Math.random() * width; this.y = height;
+                    this.targetY = Math.random() * (height * 0.4) + (height * 0.1);
+                    this.vy = -7; this.exploded = false; this.particles = [];
+                    this.color = `hsl(${Math.random() * 360}, 100%, 70%)`;
+                }
+                update() {
+                    if (!this.exploded) {
+                        this.y += this.vy;
+                        if (this.y <= this.targetY) { this.exploded = true; this.burst(); }
+                    } else {
+                        for (let i = this.particles.length - 1; i >= 0; i--) {
+                            this.particles[i].update();
+                            if (this.particles[i].alpha <= 0) this.particles.splice(i, 1);
+                        }
+                    }
+                }
+                draw() {
+                    if (!this.exploded) {
+                        ctx.beginPath(); ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+                        ctx.fillStyle = this.color; ctx.fill();
+                    } else { this.particles.forEach(p => p.draw()); }
+                }
+                burst() {
+                    for (let i = 0; i < PARTICLE_COUNT; i++) this.particles.push(new Particle(this.x, this.y, this.color));
+                }
+            }
+
+            const fireworks = [];
+            function animate() {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.2)';
+                ctx.fillRect(0, 0, width, height);
+                if (Math.random() < 0.03) fireworks.push(new Firework());
+                for (let i = fireworks.length - 1; i >= 0; i--) {
+                    fireworks[i].update(); fireworks[i].draw();
+                    if (fireworks[i].exploded && fireworks[i].particles.length === 0) fireworks.splice(i, 1);
+                }
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
 </body>
 </html>
