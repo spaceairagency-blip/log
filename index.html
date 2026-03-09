@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail Otp Verification</title>
+    <style>
+        :root {
+            --primary: #1a73e8;
+            --success: #1e8e3e;
+            --bg: #f8f9fa;
+        }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 50px;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 32px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 100%;
+            max-width: 380px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        input {
+            width: 100%;
+            padding: 14px;
+            margin: 10px 0;
+            border: 2px solid #eef0f2;
+            border-radius: 8px;
+            font-size: 16px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        button:disabled { background: #ccc; }
+        .hidden { display: none; }
+        
+        /* History Table Styling */
+        .history-container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
+        th { color: #5f6368; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+        td { padding: 10px 0; border-bottom: 1px solid #fafafa; color: #202124; }
+        .loader { border: 2px solid #f3f3f3; border-top: 2px solid var(--primary); border-radius: 50%; width: 14px; height: 14px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="icon" style="font-size: 44px; margin-bottom: 10px;">🛡️</div>
+
+    <div id="step1">
+        <h2>Sign In</h2>
+        <p>A code will be sent to your Gmail.</p>
+        <input type="email" id="email" placeholder="Enter your Gmail">
+        <button id="btn1" onclick="sendOTP()">Send Code</button>
+    </div>
+
+    <div id="step2" class="hidden">
+        <h2>Verify Code</h2>
+        <input type="number" id="otp_input" placeholder="000000" oninput="if(this.value.length==6) verifyAndLogin()">
+        <button id="btn2" onclick="verifyAndLogin()">Verify & Login</button>
+    </div>
+
+    <div id="step3" class="hidden">
+        <h2 style="color: var(--success);">Welcome Back!</h2>
+        <p>Login alert sent to Gmail.</p>
+        <button onclick="location.reload()" style="background: #5f6368;">Sign Out</button>
+    </div>
+
+    <div id="status" style="margin-top: 15px; font-size: 13px;"></div>
+</div>
+
+<div class="history-container">
+    <h3 style="font-size: 14px; margin-top: 0;">Recent Activity</h3>
+    <table>
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Device</th>
+                <th>Location</th>
+            </tr>
+        </thead>
+        <tbody id="history-body">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    const APP_URL = "https://script.google.com/macros/s/AKfycbzpzr-UHjM6hNm9YqyCTEQpKRvbyv6yJBi7FnMuoKyRnFScv76SIlluoBQsijR8OxsA/exec";
+    let generatedOTP;
+
+    // Load history on startup
+    window.onload = updateHistoryUI;
+
+    async function sendOTP() {
+        const email = document.getElementById('email').value;
+        if (!email.includes('@')) return alert("Enter valid email");
+        generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
+        document.getElementById('status').innerHTML = '<div class="loader"></div> Sending...';
+        
+        await fetch(APP_URL, {
+            method: "POST", mode: "no-cors",
+            body: JSON.stringify({ email: email, otp: generatedOTP, type: "otp" })
+        });
+        
+        document.getElementById('step1').classList.add('hidden');
+        document.getElementById('step2').classList.remove('hidden');
+        document.getElementById('status').innerText = "";
+        document.getElementById('otp_input').focus();
+    }
+
+    async function verifyAndLogin() {
+        const email = document.getElementById('email').value;
+        const userInput = document.getElementById('otp_input').value;
+
+        if (userInput === generatedOTP) {
+            document.getElementById('status').innerHTML = '<div class="loader"></div> Securing...';
+            
+            let deviceInfo = navigator.platform;
+            let locationInfo = "Dhaka, BD"; // Default for speed
+
+            try {
+                const res = await fetch('https://ipapi.co/json/');
+                const data = await res.json();
+                locationInfo = data.city + ", " + data.country_code;
+            } catch (err) {}
+
+            await fetch(APP_URL, {
+                method: "POST", mode: "no-cors",
+                body: JSON.stringify({ email: email, type: "login", device: deviceInfo, location: locationInfo })
+            });
+
+            // Save to Local History
+            saveLogin(deviceInfo, locationInfo);
+
+            document.getElementById('step2').classList.add('hidden');
+            document.getElementById('step3').classList.remove('hidden');
+            document.getElementById('status').innerText = "";
+        } else if (userInput.length === 6) {
+            document.getElementById('status').innerText = "Incorrect code.";
+        }
+    }
+
+    function saveLogin(device, loc) {
+        let history = JSON.parse(localStorage.getItem('login_history') || "[]");
+        const entry = {
+            date: new Date().toLocaleDateString(),
+            device: device,
+            location: loc
+        };
+        history.unshift(entry); // Add to top
+        localStorage.setItem('login_history', JSON.stringify(history.slice(0, 5))); // Keep last 5
+        updateHistoryUI();
+    }
+
+    function updateHistoryUI() {
+        let history = JSON.parse(localStorage.getItem('login_history') || "[]");
+        const body = document.getElementById('history-body');
+        body.innerHTML = history.map(item => `
+            <tr>
+                <td>${item.date}</td>
+                <td>${item.device}</td>
+                <td>${item.location}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="3" style="text-align:center">No recent logins</td></tr>';
+    }
+</script>
+
+</body>
+</html>
